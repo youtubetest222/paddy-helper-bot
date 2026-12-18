@@ -5,7 +5,7 @@ from dataclasses import dataclass
 def sanitize_secret(value: str | None) -> str | None:
 if not value:
 return None
-cleaned = re.sub(r"[^A-Za-z0-9-]", "", value.strip())
+cleaned = re.sub(r"[^A-Za-z0-9_-]", "", value.strip())
 return cleaned[:256] if cleaned else None
 
 @dataclass(frozen=True)
