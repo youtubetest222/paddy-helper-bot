@@ -16,8 +16,8 @@ format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
 logger = logging.getLogger("paddy-helper-bot")
 
-async def on_startup(bot: Bot, config: Config) -> None:
-if config.webhook_base_url:
+ async def on_startup(bot: Bot, config: Config) -> None:
+    if config.webhook_base_url:
 webhook_url = f"{config.webhook_base_url}{config.webhook_path}"
 await bot.set_webhook(
 url=webhook_url,
@@ -64,9 +64,9 @@ setup_application(app, dp, bot=bot, config=config)
 
 return app
 def main() -> None:
-config = load_config()
-app = create_app(config)
-web.run_app(app, host=config.host, port=config.port)
-
-if name == "main":
-main()
+    config = load_config()
+    app = create_app(config)
+    web.run_app(app, host=config.host, port=config.port)
+ 
+if __name__ == "__main__":
+    main()
