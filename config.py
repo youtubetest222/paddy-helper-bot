@@ -41,7 +41,14 @@ def load_config() -> Config:
 
     webhook_secret = _require_env("WEBHOOK_SECRET")
     host = _get_env("HOST", "0.0.0.0")
-    port = int(_get_env("PORT", "10000"))
+    try:
+        port = int(_get_env("PORT", "10000"))
+    except ValueError as exc:
+        raise ValueError("Переменная PORT должна быть целым числом.") from exc
+    if not 1 <= port <= 65535:
+        raise ValueError("Переменная PORT должна быть в диапазоне 1–65535.")
+    if not webhook_secret or len(webhook_secret) > 256:
+        raise ValueError("WEBHOOK_SECRET должен содержать от 1 до 256 символов.")
 
     return Config(
         bot_token=bot_token,
