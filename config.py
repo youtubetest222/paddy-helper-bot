@@ -3,12 +3,11 @@ import os
 
 
 def _get_env(name: str, default: str = "") -> str:
-    value = os.getenv(name, default).strip()
-    return value
+    return os.getenv(name, default).strip()
 
 
 def _require_env(name: str) -> str:
-    value = os.getenv(name, "").strip()
+    value = _get_env(name)
     if not value:
         raise ValueError(f"Не задана обязательная переменная окружения: {name}")
     return value
@@ -27,12 +26,14 @@ class Config:
 
 
 def load_config() -> Config:
+    # В Render названия переменных должны совпадать с этими именами.
     bot_token = _require_env("BOT_TOKEN")
     gemini_api_key = _require_env("GEMINI_API_KEY")
     gemini_model = _get_env("GEMINI_MODEL", "gemini-2.5-flash")
 
-    webhook_base_url = _get_env("WEBHOOK_BASE_URL") or _get_env("RENDER_EXTERNAL_URL")
-    webhook_base_url = webhook_base_url.rstrip("/")
+    webhook_base_url = (
+        _get_env("WEBHOOK_BASE_URL") or _get_env("RENDER_EXTERNAL_URL")
+    ).rstrip("/")
 
     webhook_path = _get_env("WEBHOOK_PATH", "/webhook")
     if not webhook_path.startswith("/"):
