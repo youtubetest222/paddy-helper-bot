@@ -26,6 +26,8 @@ async def on_startup(bot: Bot, config: Config) -> None:
             drop_pending_updates=True,
         )
         logger.info("Telegram webhook установлен: %s", webhook_url)
+        webhook_info = await bot.get_webhook_info()
+        logger.info("Webhook Telegram: url=%s, pending=%s", webhook_info.url, webhook_info.pending_update_count)
     else:
         logger.warning(
             "Не задан WEBHOOK_BASE_URL или RENDER_EXTERNAL_URL. "
@@ -76,6 +78,8 @@ def create_app(config: Config) -> web.Application:
 def main() -> None:
     config = load_config()
     app = create_app(config)
+    logger.info("Запускаю веб-сервер: host=%s port=%s", config.host, config.port)
+    logger.info("Health-check доступен по пути /health")
     web.run_app(app, host=config.host, port=config.port)
 
 
