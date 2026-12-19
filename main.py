@@ -1,10 +1,10 @@
-import asyncio
 import logging
 
 from aiohttp import web
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.webhook.aiohttp_server import SimpleRequestHandler, setup_application
 
 from config import Config, load_config
@@ -25,10 +25,11 @@ async def on_startup(bot: Bot, config: Config) -> None:
             secret_token=config.webhook_secret,
             drop_pending_updates=True,
         )
-        logger.info("Webhook установлен: %s", webhook_url)
+        logger.info("Telegram webhook установлен: %s", webhook_url)
     else:
         logger.warning(
-            "WEBHOOK_BASE_URL / RENDER_EXTERNAL_URL не задан — webhook не установлен"
+            "Не задан WEBHOOK_BASE_URL или RENDER_EXTERNAL_URL. "
+            "Webhook не установлен."
         )
 
 
@@ -48,7 +49,10 @@ def create_app(config: Config) -> web.Application:
         token=config.bot_token,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
     )
-    dp = Dispatcher()
+
+    # MemoryStorage нужен для коротких сценариев диалога:
+    # проверка фото и ответы на тренировочные задания.
+    dp = Dispatcher(storage=MemoryStorage())
     dp.include_router(router)
 
     dp.startup.register(on_startup)
@@ -58,12 +62,12 @@ def create_app(config: Config) -> web.Application:
     app["config"] = config
     app.router.add_get("/health", health_handler)
 
-    webhook_requests_handler = SimpleRequestHandler(
+    webhook_handler = SimpleRequestHandler(
         dispatcher=dp,
         bot=bot,
         secret_token=config.webhook_secret,
     )
-    webhook_requests_handler.register(app, path=config.webhook_path)
+    webhook_handler.register(app, path=config.webhook_path)
     setup_application(app, dp, bot=bot, config=config)
 
     return app
