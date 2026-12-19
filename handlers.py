@@ -4,7 +4,7 @@ from typing import Any
 
 import aiohttp
 from aiogram import F, Router
-from aiogram.filters import CommandStart
+from aiogram.filters import Command, CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import (
@@ -393,6 +393,21 @@ async def cmd_start(message: Message, state: FSMContext) -> None:
         "Найти, СИ, формулой, решением и ответом.\n\n"
         "Также я могу проверить фотографию твоей тетради, объяснить тему "
         "и дать дополнительное задание для тренировки.",
+        reply_markup=main_menu(),
+    )
+
+
+
+
+@router.message(Command("help"))
+async def cmd_help(message: Message) -> None:
+    await message.answer(
+        "Чем я могу помочь? ⚛️\\n\\n"
+        "🧮 Решить задачу — отправь условие текстом или фотографией.\\n"
+        "📸 Проверить решение — пришли фото своей тетради.\\n"
+        "💡 Теория — выбери тему по физике за 7 класс.\\n"
+        "📝 Доп. задание — получи задачу для тренировки.\\n\\n"
+        "Команды: /start — открыть меню, /help — показать эту справку.",
         reply_markup=main_menu(),
     )
 
