@@ -14,6 +14,7 @@ from aiogram.webhook.aiohttp_server import (
 from config import Config, load_config
 from handlers import router
 
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
@@ -69,13 +70,13 @@ def create_app(config: Config) -> web.Application:
     bot = Bot(
         token=config.bot_token,
         default=DefaultBotProperties(
-            parse_mode=ParseMode.HTML,
+            parse_mode=ParseMode.HTML
         ),
     )
 
     dp = Dispatcher(storage=MemoryStorage())
 
-    # Передаём конфигурацию всем обработчикам aiogram
+    # Передаём конфигурацию всем обработчикам
     dp["config"] = config
 
     dp.include_router(router)
