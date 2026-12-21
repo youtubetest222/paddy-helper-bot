@@ -1,3 +1,4 @@
+
 from dataclasses import dataclass
 import os
 
@@ -9,7 +10,9 @@ def _get_env(name: str, default: str = "") -> str:
 def _require_env(name: str) -> str:
     value = _get_env(name)
     if not value:
-        raise ValueError(f"Не задана обязательная переменная окружения: {name}")
+        raise ValueError(
+            f"Не задана обязательная переменная окружения: {name}"
+        )
     return value
 
 
@@ -26,13 +29,18 @@ class Config:
 
 
 def load_config() -> Config:
-    # В Render названия переменных должны совпадать с этими именами.
     bot_token = _require_env("BOT_TOKEN")
     gemini_api_key = _require_env("GEMINI_API_KEY")
-    gemini_model = _get_env("GEMINI_MODEL", "gemini-2.5-flash")
+
+    # Новая модель Gemini
+    gemini_model = _get_env(
+        "GEMINI_MODEL",
+        "gemini-3.8-flash"
+    )
 
     webhook_base_url = (
-        _get_env("WEBHOOK_BASE_URL") or _get_env("RENDER_EXTERNAL_URL")
+        _get_env("WEBHOOK_BASE_URL")
+        or _get_env("RENDER_EXTERNAL_URL")
     ).rstrip("/")
 
     webhook_path = _get_env("WEBHOOK_PATH", "/webhook")
@@ -41,14 +49,7 @@ def load_config() -> Config:
 
     webhook_secret = _require_env("WEBHOOK_SECRET")
     host = _get_env("HOST", "0.0.0.0")
-    try:
-        port = int(_get_env("PORT", "10000"))
-    except ValueError as exc:
-        raise ValueError("Переменная PORT должна быть целым числом.") from exc
-    if not 1 <= port <= 65535:
-        raise ValueError("Переменная PORT должна быть в диапазоне 1–65535.")
-    if not webhook_secret or len(webhook_secret) > 256:
-        raise ValueError("WEBHOOK_SECRET должен содержать от 1 до 256 символов.")
+    port = int(_get_env("PORT", "10000"))
 
     return Config(
         bot_token=bot_token,
