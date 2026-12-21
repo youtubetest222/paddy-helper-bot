@@ -1,5 +1,6 @@
 import base64
 import logging
+import re
 from typing import Any
 
 import aiohttp
@@ -21,7 +22,7 @@ from config import Config
 router = Router()
 logger = logging.getLogger("paddy-helper-bot")
 
-SYSTEM_PROMPT = """
+SYSTEM_PROMPT = r"""
 Ты — Падди, доброжелательный и точный помощник по физике для ученика 7 класса.
 Отвечай на русском языке простыми словами, на уровне 7 класса.
 Для расчётной задачи обязательно используй структуру:
@@ -50,6 +51,17 @@ SYSTEM_PROMPT = """
 для физики 7 класса, но можешь помочь с близким школьным вопросом.
 Не используй Markdown-заголовки и LaTeX-разметку. Пиши формулы обычными
 символами, чтобы они корректно отображались в Telegram.
+
+СТРОГОЕ ОФОРМЛЕНИЕ:
+- Никогда не используй LaTeX-команды: \frac, \rho, \sqrt, \cdot,
+  \times, \text и любые другие команды с обратной косой чертой.
+- Не используй delimiters LaTeX: $, $$, \[ \], \( \).
+- Не создавай горизонтальные линии и разделители из дефисов, подчёркиваний
+  или звёздочек.
+- Формулы пиши обычным текстом: ρ, Δ, √, ×, ÷, =; дроби — через /.
+- Для цифровых индексов используй символы ₀ ₁ ₂ ₃ ₄ ₅ ₆ ₇ ₈ ₉.
+- Не добавляй в конце ответа пояснения о правилах оформления.
+- Сохраняй разделы Дано, Найти, СИ, Формула, Решение, Ответ.
 """.strip()
 
 PHOTO_SOLVE_PROMPT = """
@@ -59,6 +71,8 @@ PHOTO_SOLVE_PROMPT = """
 Если условие читается, оформи решение для 7 класса строго так:
 Дано, Найти, СИ, Формула, Решение, Ответ.
 Проверь вычисления и единицы измерения. Пиши на русском языке.
+Не используй LaTeX-команды, знаки $, математические блоки или горизонтальные
+разделители. Формулы записывай обычными символами (например: V₁ = (mл + mг) / ρв).
 """.strip()
 
 PHOTO_CHECK_PROMPT = """
@@ -108,6 +122,103 @@ def practice_keyboard() -> InlineKeyboardMarkup:
             ]
         ]
     )
+
+
+def _read_braced(text: str, start: int) -> tuple[str, int]:
+    """Read a balanced {...} group, returning its content and next position."""
+    if start >= len(text) or text[start] != "{":
+        return "", start
+    depth = 0
+    for index in range(start, len(text)):
+        if text[index] == "{":
+            depth += 1
+        elif text[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start + 1:index], index + 1
+    return text[start + 1:], len(text)
+
+
+def _plain_latex(text: str) -> str:
+    """Convert common accidental LaTeX output into Telegram-safe plain text."""
+    result = []
+    i = 0
+    commands = {
+        r"\rho": "ρ", r"\mu": "μ", r"\Delta": "Δ",
+        r"\pi": "π", r"\cdot": "·", r"\times": "×",
+        r"\div": "÷", r"\le": "≤", r"\ge": "≥",
+        r"\neq": "≠", r"\approx": "≈", r"\rightarrow": "→",
+        r"\pm": "±", r"\infty": "∞",
+    }
+    while i < len(text):
+        if text.startswith(r"\frac", i):
+            j = i + len(r"\frac")
+            while j < len(text) and text[j].isspace():
+                j += 1
+            numerator, after_num = _read_braced(text, j)
+            j = after_num
+            while j < len(text) and text[j].isspace():
+                j += 1
+            denominator, after_den = _read_braced(text, j)
+            if after_num > i + len(r"\frac") and after_den > j:
+                result.append(f"({ _plain_latex(numerator).strip() }) / ({ _plain_latex(denominator).strip() })")
+                i = after_den
+                continue
+        if text.startswith(r"\sqrt", i):
+            j = i + len(r"\sqrt")
+            while j < len(text) and text[j].isspace():
+                j += 1
+            value, after = _read_braced(text, j)
+            if after > j:
+                result.append(f"√({_plain_latex(value).strip()})")
+                i = after
+                continue
+        matched = False
+        if text[i] == "\\":
+            for command, replacement in commands.items():
+                if text.startswith(command, i):
+                    result.append(replacement)
+                    i += len(command)
+                    matched = True
+                    break
+            if matched:
+                continue
+            # Remove unknown LaTeX command names but retain their readable text.
+            j = i + 1
+            while j < len(text) and text[j].isalpha():
+                j += 1
+            if j > i + 1:
+                command_name = text[i + 1:j]
+                if command_name in {"text", "mathrm", "mathbf", "operatorname"}:
+                    while j < len(text) and text[j].isspace():
+                        j += 1
+                    value, after = _read_braced(text, j)
+                    if after > j:
+                        result.append(_plain_latex(value))
+                        i = after
+                        continue
+                i = j
+                continue
+        result.append(text[i])
+        i += 1
+
+    cleaned = "".join(result)
+    cleaned = cleaned.replace("\\[", "").replace("\\]", "")
+    cleaned = cleaned.replace("\\(", "").replace("\\)", "")
+    cleaned = cleaned.replace("$$", "").replace("$", "")
+    # Common physical subscripts: remove underscore before Cyrillic labels.
+    for subscript in ("л", "г", "в", "ст", "воды", "льда"):
+        cleaned = cleaned.replace("_" + subscript, subscript)
+    # Convert numeric indices to Unicode subscripts.
+    for digit, sub in zip("0123456789", "₀₁₂₃₄₅₆₇₈₉"):
+        cleaned = cleaned.replace("_" + digit, sub)
+    cleaned = cleaned.replace("_{", "").replace("}", "")
+    # Remove horizontal Markdown separators, while preserving ordinary hyphens.
+    lines = [line for line in cleaned.splitlines()
+             if not re.fullmatch(r"\s*(?:-{3,}|_{3,}|\*{3,})\s*", line)]
+    cleaned = "\n".join(lines)
+    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    return cleaned.strip()
 
 
 async def ask_gemini(
@@ -189,7 +300,7 @@ async def ask_gemini(
             "Не получилось прочитать ответ Gemini. Попробуй отправить задачу "
             "ещё раз или немного изменить формулировку."
         )
-    return answer
+    return _plain_latex(answer)
 
 
 async def answer_in_chunks(
